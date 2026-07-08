@@ -54,6 +54,10 @@ import partnerCativa from "@/assets/partner-cativa.png.asset.json";
 import partnerDiversa from "@/assets/partner-diversa.png.asset.json";
 import partnerBrt from "@/assets/partner-brt.png.asset.json";
 import partnerViacapi from "@/assets/partner-viacapi.png.asset.json";
+import partnerKangaroo from "@/assets/partner-kangaroo.png.asset.json";
+import partnerTgk from "@/assets/partner-tgk.png.asset.json";
+import partnerFlot from "@/assets/partner-flot.png.asset.json";
+import partnerMsc from "@/assets/partner-msc.png.asset.json";
 import {
   Globe2,
   MessageCircle,
@@ -71,6 +75,8 @@ import {
 
 } from "lucide-react";
 import { useState, useEffect } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { subscribeNewsletter } from "@/lib/newsletter.functions";
 import Autoplay from "embla-carousel-autoplay";
 import {
   Carousel,
@@ -701,6 +707,10 @@ function Partners() {
     { src: partnerDiversa.url, name: "Diversa Turismo" },
     { src: partnerBrt.url, name: "BRT Operadora" },
     { src: partnerViacapi.url, name: "Viacapi Operadora" },
+    { src: partnerKangaroo.url, name: "Kangaroo Tours" },
+    { src: partnerTgk.url, name: "TGK Travel" },
+    { src: partnerFlot.url, name: "FLOT Viagens" },
+    { src: partnerMsc.url, name: "MSC" },
   ];
   return (
     <section className="relative bg-background">
@@ -914,7 +924,40 @@ function InstagramSection() {
 
 /* ============ NEWSLETTER — split image + form ============ */
 function Newsletter() {
-  const [submitted, setSubmitted] = useState(false);
+  const subscribe = useServerFn(subscribeNewsletter);
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [form, setForm] = useState({ nome: "", email: "", telefone: "", aceite: false });
+
+  const validate = () => {
+    if (!form.nome.trim()) return "Informe seu nome.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return "E-mail inválido.";
+    if ((form.telefone.match(/\d/g) ?? []).length < 10) return "Telefone deve ter pelo menos 10 dígitos.";
+    if (!form.aceite) return "É necessário aceitar o recebimento de novidades.";
+    return null;
+  };
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const err = validate();
+    if (err) { setErrorMsg(err); setStatus("error"); return; }
+    setStatus("loading");
+    setErrorMsg(null);
+    try {
+      await subscribe({ data: {
+        nome: form.nome.trim(),
+        email: form.email.trim(),
+        telefone: form.telefone.trim(),
+        aceite: true,
+      } });
+      setStatus("success");
+    } catch (err) {
+      console.error(err);
+      setErrorMsg("Não foi possível enviar sua inscrição agora. Tente novamente em alguns instantes.");
+      setStatus("error");
+    }
+  };
+
   return (
     <section id="newsletter" className="bg-background pb-12 md:pb-16">
       <div className="mx-auto grid max-w-[1400px] gap-10 px-6 md:grid-cols-2 md:gap-12 md:px-10">
@@ -954,23 +997,17 @@ function Newsletter() {
               experiências de viagem cuidadosamente selecionadas para você.
             </p>
 
-            {submitted ? (
+            {status === "success" ? (
               <div className="mt-10 border border-primary/30 bg-primary/10 p-6 text-center">
                 <div className="font-serif text-xl italic text-foreground">
-                  Cadastro recebido com sucesso!
+                  Inscrição realizada com sucesso!
                 </div>
                 <p className="mt-2 text-sm font-light text-muted-foreground">
-                  Em breve você receberá nossas novidades.
+                  Em breve você receberá novidades exclusivas da Glück Brasil Tours.
                 </p>
               </div>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setSubmitted(true);
-                }}
-                className="mt-10 space-y-5"
-              >
+              <form onSubmit={onSubmit} className="mt-10 space-y-5" noValidate>
                 <div>
                   <label htmlFor="nl-nome" className="eyebrow block text-[10px] text-muted-foreground">Nome</label>
                   <input
@@ -978,6 +1015,8 @@ function Newsletter() {
                     name="nome"
                     type="text"
                     required
+                    value={form.nome}
+                    onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
                     placeholder="Como devemos te chamar?"
                     className="mt-2 h-12 w-full border-0 border-b border-foreground/20 bg-transparent px-0 text-sm placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-0"
                   />
@@ -989,6 +1028,8 @@ function Newsletter() {
                     name="email"
                     type="email"
                     required
+                    value={form.email}
+                    onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                     placeholder="seu@email.com"
                     className="mt-2 h-12 w-full border-0 border-b border-foreground/20 bg-transparent px-0 text-sm placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-0"
                   />
@@ -1000,6 +1041,8 @@ function Newsletter() {
                     name="telefone"
                     type="tel"
                     required
+                    value={form.telefone}
+                    onChange={(e) => setForm((f) => ({ ...f, telefone: e.target.value }))}
                     placeholder="(00) 00000-0000"
                     className="mt-2 h-12 w-full border-0 border-b border-foreground/20 bg-transparent px-0 text-sm placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-0"
                   />
@@ -1008,12 +1051,22 @@ function Newsletter() {
                   <input
                     type="checkbox"
                     required
+                    checked={form.aceite}
+                    onChange={(e) => setForm((f) => ({ ...f, aceite: e.target.checked }))}
                     className="mt-1 h-4 w-4 accent-[#C9A96A]"
                   />
                   Aceito receber promoções e novidades por e-mail.
                 </label>
-                <button type="submit" className="btn-gold mt-4 w-full">
-                  <Send className="h-3.5 w-3.5" /> Inscrever-se
+                {status === "error" && errorMsg && (
+                  <p className="text-sm font-light text-red-600">{errorMsg}</p>
+                )}
+                <button
+                  type="submit"
+                  disabled={status === "loading"}
+                  className="btn-gold mt-4 w-full disabled:opacity-70 disabled:cursor-not-allowed"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {status === "loading" ? "Enviando..." : "Inscrever-se"}
                 </button>
               </form>
             )}
